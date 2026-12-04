@@ -1,0 +1,2 @@
+n_run,output_name,run_sim_acf,run_sim_acf100,acf_range,acf_range_100,run_sim_tpt,run_sim_vac,run_sim_combo,n_combo,x_year_lo,x_year_hi,combo_x_year_hi,nyears_intervention,incidence_y_max,mortality_y_max,incidence_2030_target,incidence_2035_target,incidence_2050_target,mortality_2030_target,mortality_2035_target
+100,100run,TRUE,TRUE,0.2,1,TRUE,TRUE,TRUE,9,1980,2050,2100,151,180,15,13,6.5,0.1,0.3,0.15
