@@ -1,13 +1,8 @@
-rm(list = ls()); 
 
-#----------set your directory---------- #
-directory <- ""
-#----------set your directory---------- #
-setwd(directory)
-
-docx_output_name <- "100run"
-other_output_name <- "100run"
-acf_permonth_output_name <- "100run"
+if (!exists("n_run")) n_run <- 100
+docx_output_name <- paste0(n_run, "run")
+other_output_name <- paste0(n_run, "run")
+acf_permonth_output_name <- paste0(n_run, "run")
 # Calibration baseline CSVs in output/data (no date/run tag): incidencerate.csv etc.
 manuscript_figure_dir <- "output/figure"
 dir.create(manuscript_figure_dir, recursive = TRUE, showWarnings = FALSE)
@@ -2347,7 +2342,7 @@ replot_combo_s5_tpt15_vac15_reduction <- function(output_name = other_output_nam
 }
 
 # Annual incidence/mortality count bar charts (from npi.R cross CSVs)
-counts_bar_output_name <- "5run"
+counts_bar_output_name <- paste0(n_run, "run")
 counts_bar_year_lo <- 2015L
 counts_bar_year_hi <- 2050L
 counts_bar_year_step <- 2L

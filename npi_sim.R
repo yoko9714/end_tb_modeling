@@ -1,11 +1,6 @@
 
-rm(list = ls())
 
-#----------set your directory---------- #
-directory <- " "
-#----------set your directory---------- #
-home <- directory
-setwd(home)
+
 dir.create("output/data", recursive = TRUE, showWarnings = FALSE)
 dir.create("output/figure", recursive = TRUE, showWarnings = FALSE)
 source("model_function_npi.R")
@@ -19,14 +14,12 @@ run_sim_acf100 <- TRUE
 run_sim_tpt <- TRUE
 run_sim_vac <- TRUE
 run_sim_combo <- TRUE
-# Figure S20: Baseline + B_All1 (monthly ACF detection = 1); uses model_function_acf_permonth.R
-run_sim_acf_B_All1 <- TRUE
-n_run <- 100
-output_name <- "100run"
+if (!exists("n_run")) n_run <- 100
+output_name <- paste0(n_run, "run")
 
 library(dplyr)
 
-# End TB targets: read locally (not via model_function_npi.R globals)
+# End TB targets: read locally 
 incidence_target <- read.csv("input/target/incidence")
 mortality_target <- read.csv("input/target/mortality")
 incidence_2015 <- incidence_target$value[as.numeric(as.character(incidence_target$year)) == 2015][1]
@@ -37,20 +30,16 @@ incidence_2050_target <- 0.1
 mortality_2030_target <- mortality_2015 * 0.1
 mortality_2035_target <- mortality_2015 * 0.05
 
-start_time <- proc.time()
+cumulate_start_year <- 2015L
+cumulate_end_years <- c(2030L, 2035L, 2050L)
+combo_cumulate_end_years <- c(2030L, 2035L, 2050L, 2075L, 2100L)
+
+newunfixed <- readRDS("input/parameters.rdata")
 
 
-
-
-oldunfixed <- readRDS("input/parameters.rdata")
-newunfixed <- oldunfixed  # fixed parameter set
-
-# acf_detection: array dim c(nyears, 4, 101) = model_time x (snsc, snc, spsc, spc) x model_age
-# model_intervention horizon: year 1 = 1950 ... 151 = 2100; ACF active from model year 77 (2026)
-# Coverage fraction acf_range scales monthly detection rates in each screening scenario.
 acf_range <- 0.2 # primary ACF arm (e.g. 20%)
 acf_range_100 <- 1.0
-nyears_intervention <- 151L  # matches model_intervention (1950-2100)
+nyears_intervention <- 151L  
 acf_year_lo <- 77L
 acf_year_hi <- nyears_intervention
 
@@ -67,12 +56,12 @@ build_acf_scenario_para_list <- function(acf_range_val) {
     acf_treatment = acf_treatment
   )
 
-  # scenario 1: 所有65+老年人胸片+症状平行筛查
+  # scenario 1
   acf_d <- array(0, dim = c(ny, 4L, 101L))
   acf_d[y_acf, 1:4, 66:101] <- acf_range_val * 0.51 / (12 * 6)
   acf_para_scenario_1 <- list(acf_detection = acf_d, acf_treatment = acf_treatment)
 
-  # scenario 2: 15岁以上一般人群症状筛查
+  # scenario 2
   acf_d <- array(0, dim = c(ny, 4L, 101L))
   v2 <- acf_range_val * c(0, 0.69, 0, 0.69) / (12 * 6)
   acf_d[y_acf, 1, 16:101] <- v2[1]
@@ -81,7 +70,7 @@ build_acf_scenario_para_list <- function(acf_range_val) {
   acf_d[y_acf, 4, 16:101] <- v2[4]
   acf_para_scenario_2 <- list(acf_detection = acf_d, acf_treatment = acf_treatment)
 
-  # scenario 3: 动员15岁以上一般人群提供痰液，进行痰涂片镜检
+  # scenario 3
   acf_d <- array(0, dim = c(ny, 4L, 101L))
   v3 <- acf_range_val * c(0, 0, 0.05, 0.05) / (12 * 6)
   acf_d[y_acf, 1, 16:101] <- v3[1]
@@ -90,7 +79,7 @@ build_acf_scenario_para_list <- function(acf_range_val) {
   acf_d[y_acf, 4, 16:101] <- v3[4]
   acf_para_scenario_3 <- list(acf_detection = acf_d, acf_treatment = acf_treatment)
 
-  # scenario 4: 对15岁以上人群进行痰Xpert MTB/RIF筛查
+  # scenario 4
   acf_d <- array(0, dim = c(ny, 4L, 101L))
   v4 <- acf_range_val * c(0.41, 0.41, 0.67, 0.67) / (12 * 6)
   acf_d[y_acf, 1, 16:101] <- v4[1]
@@ -99,7 +88,7 @@ build_acf_scenario_para_list <- function(acf_range_val) {
   acf_d[y_acf, 4, 16:101] <- v4[4]
   acf_para_scenario_4 <- list(acf_detection = acf_d, acf_treatment = acf_treatment)
 
-  # scenario 5: 使用计算机辅助读片对15岁以上人群进行胸片筛查
+  # scenario 5
   acf_d <- array(0, dim = c(ny, 4L, 101L))
   v5 <- acf_range_val * c(0.64, 0.64, 0.83, 0.83) / (12 * 6)
   acf_d[y_acf, 1, 16:101] <- v5[1]
@@ -108,7 +97,7 @@ build_acf_scenario_para_list <- function(acf_range_val) {
   acf_d[y_acf, 4, 16:101] <- v5[4]
   acf_para_scenario_5 <- list(acf_detection = acf_d, acf_treatment = acf_treatment)
 
-  # scenario 6: 采用舌拭子结核核酸检测对15岁以上人群进行筛查
+  # scenario 6
   acf_d <- array(0, dim = c(ny, 4L, 101L))
   v6 <- acf_range_val * c(0.20, 0.37, 0.20, 0.37) / (12 * 6)
   acf_d[y_acf, 1, 16:101] <- v6[1]
@@ -155,8 +144,6 @@ n_acf_sc <- length(acf_scenario_para_list)
 acf100_scenario_para_list <- build_acf_scenario_para_list(acf_range_100)$scenarios
 
 # ---- Initialize TPT and vaccination parameters for model_intervention ----
-# Dimensions: year 1 = 1950 ... 151 = 2100; year 82 = 2031; age 1-15 = 0-14y, 16-65 = 15-64y, 66-101 = 65+
-# Non-combo CSV summaries report through calendar 2050 only (see clip_to_report_year).
 nyears <- nyears_intervention
 agegroups <- 101
 calendar_year_hi_report <- 2050L
@@ -190,13 +177,13 @@ vac_para_v_d_zero <- list(
   w_d2    = (1 / vac_d_protection_year) / 12
 )
 
-# ---- TPT scenarios: annual initiation (fraction per year) from model row 82 (calendar 2031); monthly = annual/12
+# ---- TPT scenarios
 tpt_theta_t <- 0.5
 tpt_w_t1 <- (1/3) / 12
 tpt_w_t2 <- (1/5) / 12
-# Age-specific annual TPT rates (edit here); applied from model year index 82 onward
+# Age-specific annual TPT rates 
 tpt_annual_0_14 <- 0.00
-# Three scenarios: annual rate for 15-64 y and for 65+ y (vectors must have same length)
+# Three scenarios: annual rate for 15-64 y and for 65+ y
 tpt_annual_15_64_by_scenario <- c(0.05, 0.10, 0.15)
 tpt_annual_65plus_by_scenario <- c(0.05, 0.10, 0.15)
 
@@ -221,9 +208,7 @@ tpt_scenario_model_labels <- vapply(seq_len(n_tpt_sc), function(i) {
   )
 }, character(1))
 
-# ---- Vaccination scenarios: annual coverage (fraction per year) from row 82 (2031); monthly = annual/12
-# Each run simulates v_i-only arms (v_d rates = 0) and v_d-only arms (v_i rates = 0), same scenario indices.
-# Edit vectors below (same length); v_i and v_d annual rates can differ by scenario index between arms.
+# ---- Vaccination scenarios: 
 vac_annual_0_14_v_i <- 0.00
 vac_annual_0_14_v_d <- 0.00
 vac_annual_15_64_v_i_by_scenario <- c(0.05, 0.10, 0.15)
@@ -266,7 +251,7 @@ stopifnot(
   length(vac_annual_15_64_v_d_by_scenario) == n_vac_sc,
   length(vac_annual_65plus_v_d_by_scenario) == n_vac_sc
 )
-# v_i scenarios: non-zero v_i, v_d rates identically zero. v_d scenarios: v_i zero, non-zero v_d.
+# v_i scenarios: 
 vac_scenario_bundle_v_i_list <- lapply(seq_len(n_vac_sc), function(i) {
   make_vac_scenario_para(
     vac_annual_0_14_v_i,
@@ -299,7 +284,7 @@ vac_v_d_scenario_model_labels <- vapply(seq_len(n_vac_sc), function(i) {
   )
 }, character(1))
 
-# Combined interventions: fixed ACF S5 + each TPT x each vaccination (v_i and v_d at same intensity)
+# Combined interventions
 acf_combo_idx <- 5L
 acf_combo_para <- acf_scenario_para_list[[acf_combo_idx]]
 vac_scenario_bundle_combo_list <- lapply(seq_len(n_vac_sc), function(i) {
@@ -359,8 +344,7 @@ list_inc_dist_acf100_sc <- replicate(n_acf_sc, list(), simplify = FALSE)
 list_inc_dist_tpt_sc <- replicate(n_tpt_sc, list(), simplify = FALSE)
 list_inc_dist_vac_v_i_sc <- replicate(n_vac_sc, list(), simplify = FALSE)
 list_inc_dist_vac_v_d_sc <- replicate(n_vac_sc, list(), simplify = FALSE)
-# Pathway distributions (model_intervention [[4]] incidence / [[6]] mortality):
-# Baseline + S5(+100%) + TPT/vac hi
+# Pathway distributions 
 list_inc_dist_base <- vector("list", n_run)
 list_mort_dist_base <- vector("list", n_run)
 list_mort_dist_s5 <- vector("list", n_run)
@@ -373,10 +357,7 @@ cross_count_tpt_idx <- n_tpt_sc
 cross_count_vac_idx <- n_vac_sc
 run_zero_int_for_mort_dist <- isTRUE(run_sim_acf) || isTRUE(run_sim_tpt) || isTRUE(run_sim_vac)
 
-# Attach calendar year / run to model_function year_subclinical_proportion
-# model_base: [[1]] incidence, [[2]] mortality, [[3]] yearly subclinical
-# model_intervention: [[1]] incidence, [[2]] mortality, [[3]] compartments,
-# [[4]] inc dist, [[5]] yearly subclinical, [[6]] mort dist
+
 prepare_subclinical_run <- function(sc_df, run_id) {
   out <- sc_df
   if (!"year" %in% names(out)) {
@@ -615,9 +596,7 @@ for (r in 1:n_run) {
 close(sim_pb)
 cat("\nStochastic simulations complete.\n")
 
-# ---- Combined simulations: ACF S5 + TPT + vaccination (all TPT x Vac combinations) ----
-# Combo horizon follows model_intervention to 2100. The combo baseline uses
-# model_intervention with all interventions off (same structure / demography padding).
+# ---- Combined simulations
 list_incidence_combo <- vector("list", n_combo)
 list_mortality_combo <- vector("list", n_combo)
 list_subclinical_combo <- vector("list", n_combo)
@@ -825,8 +804,7 @@ save_incidence_dist_outputs <- function(
   invisible(inc_dist_multi)
 }
 
-# Remap TPT/vaccine latent and recovered pathways onto Lf / Ls / R, then
-# rebuild share and count of incident cases by source (all / Ieptb / Isnsc).
+
 incidence_source_group_map <- function(from_raw) {
   dplyr::case_when(
     from_raw %in% c("Lf", "Lfp1", "Lfp2", "Lfv1", "Lfv2") ~ "Lf",
@@ -1211,104 +1189,9 @@ if (run_sim_vac) {
   vac_v_d_plot_model_levels <- "Baseline"
 }
 
-# ---- Cumulative new cases and TB deaths (2015 to 2030 / 2035 / 2050) ----
-cumulate_start_year <- 2015L
-cumulate_end_years <- c(2030L, 2035L, 2050L)
-# Combo reduction summaries also report 2075 and 2100 (model_intervention horizon)
-combo_cumulate_end_years <- c(2030L, 2035L, 2050L, 2075L, 2100L)
 
-summarise_cumulative_counts <- function(list_run_dfs, count_col, scenario_label) {
-  if (length(list_run_dfs) == 0L) {
-    return(dplyr::tibble())
-  }
-  all_runs <- dplyr::bind_rows(list_run_dfs)
-  if (!count_col %in% names(all_runs)) {
-    stop(
-      "Column ", count_col, " not found in simulation output. ",
-      "Re-source model_function.R (incidence_number / mortality_number required)."
-    )
-  }
-  dplyr::bind_rows(lapply(cumulate_end_years, function(end_yr) {
-    run_cum <- all_runs %>%
-      dplyr::filter(.data$year >= cumulate_start_year, .data$year <= end_yr) %>%
-      dplyr::group_by(.data$run) %>%
-      dplyr::summarise(
-        cumulative = sum(.data[[count_col]], na.rm = TRUE),
-        .groups = "drop"
-      )
-    dplyr::tibble(
-      period = paste0(cumulate_start_year, "-", end_yr),
-      model = scenario_label,
-      q025 = stats::quantile(run_cum$cumulative, probs = 0.025, na.rm = TRUE),
-      q50 = stats::quantile(run_cum$cumulative, probs = 0.5, na.rm = TRUE),
-      q975 = stats::quantile(run_cum$cumulative, probs = 0.975, na.rm = TRUE)
-    )
-  }))
-}
 
-summarise_cumulative_for_scenarios <- function(list_sc, labels, count_col) {
-  if (length(list_sc) == 0L) {
-    return(dplyr::tibble())
-  }
-  dplyr::bind_rows(Map(
-    function(runs, lab) summarise_cumulative_counts(runs, count_col, lab),
-    list_sc,
-    labels
-  ))
-}
-
-summarise_cumulative_averted <- function(list_base_dfs, list_int_dfs, count_col, scenario_label) {
-  if (length(list_base_dfs) == 0L || length(list_int_dfs) == 0L) {
-    return(dplyr::tibble())
-  }
-  base_all <- dplyr::bind_rows(list_base_dfs)
-  int_all <- dplyr::bind_rows(list_int_dfs)
-  if (!count_col %in% names(base_all) || !count_col %in% names(int_all)) {
-    stop(
-      "Column ", count_col, " not found in simulation output. ",
-      "Re-source model_function.R (incidence_number / mortality_number required)."
-    )
-  }
-  dplyr::bind_rows(lapply(cumulate_end_years, function(end_yr) {
-    base_cum <- base_all %>%
-      dplyr::filter(.data$year >= cumulate_start_year, .data$year <= end_yr) %>%
-      dplyr::group_by(.data$run) %>%
-      dplyr::summarise(
-        baseline_cum = sum(.data[[count_col]], na.rm = TRUE),
-        .groups = "drop"
-      )
-    int_cum <- int_all %>%
-      dplyr::filter(.data$year >= cumulate_start_year, .data$year <= end_yr) %>%
-      dplyr::group_by(.data$run) %>%
-      dplyr::summarise(
-        intervention_cum = sum(.data[[count_col]], na.rm = TRUE),
-        .groups = "drop"
-      )
-    averted_by_run <- dplyr::inner_join(base_cum, int_cum, by = "run") %>%
-      dplyr::mutate(averted = .data$baseline_cum - .data$intervention_cum)
-    dplyr::tibble(
-      period = paste0(cumulate_start_year, "-", end_yr),
-      model = scenario_label,
-      q025 = stats::quantile(averted_by_run$averted, probs = 0.025, na.rm = TRUE),
-      q50 = stats::quantile(averted_by_run$averted, probs = 0.5, na.rm = TRUE),
-      q975 = stats::quantile(averted_by_run$averted, probs = 0.975, na.rm = TRUE)
-    )
-  }))
-}
-
-summarise_cumulative_averted_for_scenarios <- function(list_base_dfs, list_sc, labels, count_col) {
-  if (length(list_sc) == 0L) {
-    return(dplyr::tibble())
-  }
-  dplyr::bind_rows(Map(
-    function(runs, lab) summarise_cumulative_averted(list_base_dfs, runs, count_col, lab),
-    list_sc,
-    labels
-  ))
-}
-
-# Reduction % = relative change in annual rate from 2015 to end year (per scenario, per run):
-# 100 * (rate_end - rate_2015) / rate_2015  (incidence_rate or mortality_rate, per 100 000)
+# Reduction % 
 summarise_rate_reduction_pct <- function(
     list_run_dfs,
     rate_col,
@@ -1392,185 +1275,7 @@ summarise_rate_reduction_pct_for_scenarios <- function(
   ))
 }
 
-cumulative_incidence_all <- dplyr::bind_rows(
-  summarise_cumulative_counts(list_incidence_base, "incidence_number", "Baseline"),
-  if (run_sim_acf) {
-    summarise_cumulative_for_scenarios(
-      list_incidence_acf_sc, acf_scenario_model_labels, "incidence_number"
-    )
-  } else {
-    dplyr::tibble()
-  },
-  if (run_sim_acf100) {
-    summarise_cumulative_for_scenarios(
-      list_incidence_acf100_sc,
-      paste0(acf_scenario_model_labels, " (ACF 100%)"),
-      "incidence_number"
-    )
-  } else {
-    dplyr::tibble()
-  },
-  if (run_sim_tpt) {
-    summarise_cumulative_for_scenarios(
-      list_incidence_tpt_sc, tpt_scenario_model_labels, "incidence_number"
-    )
-  } else {
-    dplyr::tibble()
-  },
-  if (run_sim_vac) {
-    dplyr::bind_rows(
-      summarise_cumulative_for_scenarios(
-        list_incidence_vac_v_i_sc, vac_v_i_scenario_model_labels, "incidence_number"
-      ),
-      summarise_cumulative_for_scenarios(
-        list_incidence_vac_v_d_sc, vac_v_d_scenario_model_labels, "incidence_number"
-      )
-    )
-  } else {
-    dplyr::tibble()
-  }
-)
 
-cumulative_mortality_all <- dplyr::bind_rows(
-  summarise_cumulative_counts(list_mortality_base, "mortality_number", "Baseline"),
-  if (run_sim_acf) {
-    summarise_cumulative_for_scenarios(
-      list_mortality_acf_sc, acf_scenario_model_labels, "mortality_number"
-    )
-  } else {
-    dplyr::tibble()
-  },
-  if (run_sim_acf100) {
-    summarise_cumulative_for_scenarios(
-      list_mortality_acf100_sc,
-      paste0(acf_scenario_model_labels, " (ACF 100%)"),
-      "mortality_number"
-    )
-  } else {
-    dplyr::tibble()
-  },
-  if (run_sim_tpt) {
-    summarise_cumulative_for_scenarios(
-      list_mortality_tpt_sc, tpt_scenario_model_labels, "mortality_number"
-    )
-  } else {
-    dplyr::tibble()
-  },
-  if (run_sim_vac) {
-    dplyr::bind_rows(
-      summarise_cumulative_for_scenarios(
-        list_mortality_vac_v_i_sc, vac_v_i_scenario_model_labels, "mortality_number"
-      ),
-      summarise_cumulative_for_scenarios(
-        list_mortality_vac_v_d_sc, vac_v_d_scenario_model_labels, "mortality_number"
-      )
-    )
-  } else {
-    dplyr::tibble()
-  }
-)
-
-cumulative_incidence_averted_all <- dplyr::bind_rows(
-  if (run_sim_acf) {
-    summarise_cumulative_averted_for_scenarios(
-      list_incidence_base,
-      list_incidence_acf_sc,
-      acf_scenario_model_labels,
-      "incidence_number"
-    )
-  } else {
-    dplyr::tibble()
-  },
-  if (run_sim_acf100) {
-    summarise_cumulative_averted_for_scenarios(
-      list_incidence_base,
-      list_incidence_acf100_sc,
-      paste0(acf_scenario_model_labels, " (ACF 100%)"),
-      "incidence_number"
-    )
-  } else {
-    dplyr::tibble()
-  },
-  if (run_sim_tpt) {
-    summarise_cumulative_averted_for_scenarios(
-      list_incidence_base,
-      list_incidence_tpt_sc,
-      tpt_scenario_model_labels,
-      "incidence_number"
-    )
-  } else {
-    dplyr::tibble()
-  },
-  if (run_sim_vac) {
-    dplyr::bind_rows(
-      summarise_cumulative_averted_for_scenarios(
-        list_incidence_base,
-        list_incidence_vac_v_i_sc,
-        vac_v_i_scenario_model_labels,
-        "incidence_number"
-      ),
-      summarise_cumulative_averted_for_scenarios(
-        list_incidence_base,
-        list_incidence_vac_v_d_sc,
-        vac_v_d_scenario_model_labels,
-        "incidence_number"
-      )
-    )
-  } else {
-    dplyr::tibble()
-  }
-)
-
-cumulative_mortality_averted_all <- dplyr::bind_rows(
-  if (run_sim_acf) {
-    summarise_cumulative_averted_for_scenarios(
-      list_mortality_base,
-      list_mortality_acf_sc,
-      acf_scenario_model_labels,
-      "mortality_number"
-    )
-  } else {
-    dplyr::tibble()
-  },
-  if (run_sim_acf100) {
-    summarise_cumulative_averted_for_scenarios(
-      list_mortality_base,
-      list_mortality_acf100_sc,
-      paste0(acf_scenario_model_labels, " (ACF 100%)"),
-      "mortality_number"
-    )
-  } else {
-    dplyr::tibble()
-  },
-  if (run_sim_tpt) {
-    summarise_cumulative_averted_for_scenarios(
-      list_mortality_base,
-      list_mortality_tpt_sc,
-      tpt_scenario_model_labels,
-      "mortality_number"
-    )
-  } else {
-    dplyr::tibble()
-  },
-  if (run_sim_vac) {
-    dplyr::bind_rows(
-      summarise_cumulative_averted_for_scenarios(
-        list_mortality_base,
-        list_mortality_vac_v_i_sc,
-        vac_v_i_scenario_model_labels,
-        "mortality_number"
-      ),
-      summarise_cumulative_averted_for_scenarios(
-        list_mortality_base,
-        list_mortality_vac_v_d_sc,
-        vac_v_d_scenario_model_labels,
-        "mortality_number"
-      )
-    )
-  } else {
-    dplyr::tibble()
-  }
-)
 
 reduction_percent_incidence_all <- dplyr::bind_rows(
   summarise_rate_reduction_pct(list_incidence_base, "incidence_rate", "Baseline"),
@@ -1774,8 +1479,7 @@ if (run_sim_combo) {
   combo_reduction_all <- dplyr::tibble()
 }
 
-# ---- Cross arms: annual counts + incidence/mortality pathway distributions ----
-# Arms: Baseline + S5 ACF (primary or 100%) + highest TPT + highest v_i + highest v_d
+# ---- Cross 
 save_cross_count_and_pathway_plots <- function(
     acf_coverage_label,
     file_tag,
@@ -1923,7 +1627,7 @@ save_cross_count_and_pathway_plots <- function(
   invisible(NULL)
 }
 
-# Primary ACF coverage (acf_range)
+# Primary ACF coverage 
 if (run_sim_acf || run_sim_tpt || run_sim_vac) {
   save_cross_count_and_pathway_plots(
     acf_coverage_label = paste0("ACF ", round(100 * acf_range), "%"),
@@ -1950,7 +1654,6 @@ if (run_sim_acf100 || run_sim_tpt || run_sim_vac) {
 }
 
 if (output_whe) {
-  # ---- CSV inputs consumed by plot_allResult*.R ----
   plot_data_pfx <- paste0("output/data/plot_data_", output_name, "_")
   save_plot_df <- function(obj, stem) {
     df <- as.data.frame(obj)
@@ -1965,8 +1668,7 @@ if (output_whe) {
     )
   }
 
-  save_plot_df(cumulative_incidence_averted_all, "cumulative_incidence_cases_averted")
-  save_plot_df(cumulative_mortality_averted_all, "cumulative_tb_deaths_averted")
+
   save_plot_df(reduction_percent_all, "reduction_percent_burden")
 
   if (run_sim_combo) {
@@ -1985,24 +1687,6 @@ if (output_whe) {
     save_plot_df(incidence_acf100_quant, "incidence_acf100_by_scenario")
     save_plot_df(mortality_acf100_quant, "mortality_acf100_by_scenario")
     save_plot_df(subclinical_acf100_quant, "subclinical_acf100_by_scenario")
-    save_plot_df(
-      summarise_cumulative_averted_for_scenarios(
-        list_incidence_base,
-        list_incidence_acf100_sc,
-        acf_scenario_model_labels,
-        "incidence_number"
-      ),
-      "cumulative_incidence_cases_averted_acf100"
-    )
-    save_plot_df(
-      summarise_cumulative_averted_for_scenarios(
-        list_mortality_base,
-        list_mortality_acf100_sc,
-        acf_scenario_model_labels,
-        "mortality_number"
-      ),
-      "cumulative_tb_deaths_averted_acf100"
-    )
     save_plot_df(
       dplyr::bind_rows(
         summarise_rate_reduction_pct(list_incidence_base, "incidence_rate", "Baseline") %>%
@@ -2091,7 +1775,6 @@ if (output_whe) {
     run_sim_tpt = run_sim_tpt,
     run_sim_vac = run_sim_vac,
     run_sim_combo = run_sim_combo,
-    run_sim_acf_B_All1 = run_sim_acf_B_All1,
     n_combo = n_combo,
     x_year_lo = 1980,
     x_year_hi = 2050,
@@ -2115,7 +1798,7 @@ if (output_whe) {
   cat("Plot-data CSVs written with prefix ", plot_data_pfx, "\n", sep = "")
 }
 
-# ---- Incident cases by source (Lf / Ls / R), cross ACF100 only ----
+# ---- Incident cases by source , cross ACF100 only ----
 if (isTRUE(output_whe)) {
   save_incidence_source_dual_plots(
     paste0(
@@ -2128,56 +1811,4 @@ if (isTRUE(output_whe)) {
     output_whe
   )
 }
-
-# ---- Figure S20: Baseline + B_All1 monthly ACF (subclinical proportion CSV only) ----
-# Requires model_function_acf_permonth.R (year x month x stratum x age). Baseline
-# subclinical reuses list_subclinical_base from model_function_npi.R (same model_base).
-if (isTRUE(run_sim_acf_B_All1)) {
-  cat("Figure S20: sourcing monthly ACF engine and running B_All1...\n")
-  source("model_function_acf_permonth.R")
-
-  acf_d_B <- array(0, dim = c(nyears_intervention, 12L, 4L, 101L))
-  acf_d_B[acf_year_lo:acf_year_hi, 1:12, 1:4, 16:101] <- 1.0
-  acf_para_B_All1 <- list(
-    acf_detection = acf_d_B,
-    acf_treatment = c(0.9, 0.9, 0.9, 0.9)
-  )
-
-  list_subclinical_B_All1 <- vector("list", n_run)
-  sim_pb_B <- utils::txtProgressBar(min = 0, max = n_run, style = 3)
-  for (r in seq_len(n_run)) {
-    sim_B <- model_intervention(
-      newunfixed,
-      acf_para_B_All1,
-      tpt_para_zero,
-      vac_para_v_i_zero,
-      vac_para_v_d_zero,
-      c(1:7),
-      1
-    )
-    list_subclinical_B_All1[[r]] <- clip_to_report_year(
-      prepare_subclinical_run(sim_B[[5]], r)
-    )
-    utils::setTxtProgressBar(sim_pb_B, r)
-  }
-  close(sim_pb_B)
-
-  subclinical_B_All1_out <- dplyr::bind_rows(
-    summarise_subclinical_runs(list_subclinical_base, "Baseline"),
-    summarise_subclinical_runs(list_subclinical_B_All1, "B_All1")
-  )
-  out_csv_B_All1 <- "output/data/subclinical_proportion_acf_100permonth_test_B_All1.csv"
-  if (isTRUE(output_whe)) {
-    utils::write.csv(
-      subclinical_B_All1_out,
-      out_csv_B_All1,
-      row.names = FALSE,
-      fileEncoding = "UTF-8"
-    )
-    cat("Wrote ", out_csv_B_All1, " (Figure S20)\n", sep = "")
-  }
-}
-
-end_time <- proc.time()
-end_time - start_time
 
